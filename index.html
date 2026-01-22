@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quran AI Chat</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f0f0; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .chat-container { width: 350px; height: 500px; background: white; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: #00796b; color: white; padding: 15px; text-align: center; font-weight: bold; }
+        .messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { padding: 10px; border-radius: 10px; max-width: 80%; font-size: 14px; line-height: 1.4; }
+        .user { background: #e0f2f1; align_self: flex-end; color: #004d40; }
+        .bot { background: #f1f1f1; align_self: flex-start; color: #333; }
+        .input-area { display: flex; border-top: 1px solid #ddd; }
+        input { flex: 1; padding: 15px; border: none; outline: none; }
+        button { padding: 0 20px; background: #00796b; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #004d40; }
+        .source-box { font-size: 11px; color: #666; margin-top: 5px; border-top: 1px solid #ddd; padding-top: 5px; }
+        .source-link { color: #00796b; text-decoration: none; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="header">Quran AI Assistant</div>
+    <div class="messages" id="messages">
+        <div class="message bot">Assalamu Alaikum! Ask me anything about the Quran.</div>
+    </div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="Ask a question..." onkeypress="handleEnter(event)">
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+    // PASTE YOUR NGROK LINK HERE (Keep the /ask at the end)
+    const API_URL = "http://192.168.1.121:8000/ask"; 
+
+    async function sendMessage() {
+        const input = document.getElementById('userInput');
+        const text = input.value;
+        if (!text) return;
+
+        // 1. Show User Message
+        addMessage(text, 'user');
+        input.value = '';
+
+        // 2. Send to Backend
+        addMessage("Thinking...", 'bot', true); // value true = temporary loading msg
+        
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: text })
+            });
+            const data = await response.json();
+            
+            // 3. Remove loading and Show AI Answer
+            removeLoading();
+            let finalHtml = data.answer + "<br><div class='source-box'><b>Sources:</b><br>";
+            
+            // Add links
+            data.sources.forEach(src => {
+                finalHtml += `<a href="${src.deep_link}" target="_blank" class="source-link">
+                    ${src.surah_name} (${src.surah_num}:${src.ayah_num})
+                </a>`;
+            });
+            finalHtml += "</div>";
+
+            addMessage(finalHtml, 'bot');
+
+        } catch (error) {
+            removeLoading();
+            addMessage("Error connecting to server.", 'bot');
+            console.error(error);
+        }
+    }
+
+    function addMessage(html, type, isLoading = false) {
+        const div = document.createElement('div');
+        div.className = `message ${type} ${isLoading ? 'loading-msg' : ''}`;
+        div.innerHTML = html;
+        document.getElementById('messages').appendChild(div);
+        document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+    }
+
+    function removeLoading() {
+        const loaders = document.querySelectorAll('.loading-msg');
+        loaders.forEach(el => el.remove());
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') sendMessage();
+    }
+</script>
+
+</body>
+</html>
